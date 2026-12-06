@@ -33,6 +33,8 @@ export LDAP_VAR_DIR="${LDAP_BASE_DIR}/var"
 export LDAP_VOLUME_DIR="/bitnami/openldap"
 export LDAP_DATA_DIR="${LDAP_VOLUME_DIR}/data"
 export LDAP_ONLINE_CONF_DIR="${LDAP_VOLUME_DIR}/slapd.d"
+# Exists only while the first boot initialization is running. In the data dir as the volume root is not writable
+export LDAP_INIT_MARKER="${LDAP_DATA_DIR}/.init-in-progress"
 export LDAP_PID_FILE="${LDAP_VAR_DIR}/run/slapd.pid"
 export LDAP_CUSTOM_LDIF_DIR="${LDAP_CUSTOM_LDIF_DIR:-/ldifs}"
 export LDAP_CUSTOM_SCHEMA_FILE="${LDAP_CUSTOM_SCHEMA_FILE:-/schema/custom.ldif}"
@@ -602,9 +604,15 @@ ldap_initialize() {
     info "Initializing OpenLDAP..."
 
     ldap_configure_permissions
+    # An interrupted init leaves a directory nobody can bind to, it must not be taken for persisted data
+    if [[ -e "$LDAP_INIT_MARKER" ]]; then
+        warn "Previous initialization was interrupted, discarding its partial state"
+        find "$LDAP_DATA_DIR" "$LDAP_ONLINE_CONF_DIR" -mindepth 1 -delete
+    fi
     if ! is_dir_empty "$LDAP_DATA_DIR"; then
         info "Using persisted data"
     else
+        touch "$LDAP_INIT_MARKER"
         # Create OpenLDAP online configuration
         ldap_create_online_configuration
         ldap_start_bg
@@ -636,6 +644,7 @@ ldap_initialize() {
         ldap_add_memberof_attribute
 
         ldap_stop
+        rm -f "$LDAP_INIT_MARKER"
     fi
 }
 

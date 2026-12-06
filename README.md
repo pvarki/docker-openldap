@@ -16,6 +16,13 @@ Execute inside openldap container with uid of created user:
 ldapsearch -LL -Y EXTERNAL -H ldapi:/// "(uid=testuser)" -b dc=example,dc=org memberOf
 ```
 
+The image has a healthcheck (`/opt/bitnami/scripts/openldap/healthcheck.sh`) that passes only when
+the first boot initialization has finished and the admin user can bind, use the same script for
+Kubernetes probes.
+
+`tests/test_init.sh` builds the image and checks the first boot initialization, including recovery
+from an interrupted one.
+
 ## Versioning
 
 Versioning is handled with
